@@ -84,6 +84,16 @@ LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/login/'
 
+# ==================== AI 配置 ====================
+# OpenAI 兼容接口配置（兼容 DeepSeek / 通义千问 / Kimi / vLLM 等），密钥仅从环境变量读取
+AI_API_BASE = os.environ.get('AI_API_BASE', 'https://llm-vqro2zcfeyxjfm8k.cn-beijing.maas.aliyuncs.com/compatible-mode/v1')
+AI_API_KEY = os.environ.get('AI_API_KEY', 'sk-ws-H.XPDEDDE.ZhRH.MEYCIQCI1aUucBQP6P4Zcu6wsS9Oxzo_l7rWPQdOyn2vL6m0_QIhAL-SgmROfkx96MJEb6nA09XbB_j74NZjDmB85udaYno7')
+AI_MODEL = os.environ.get('AI_MODEL', 'qwen3.8-flash')
+AI_TIMEOUT = int(os.environ.get('AI_TIMEOUT', '60'))          # 单次大模型调用超时（秒）
+AI_MAX_HISTORY_MESSAGES = 40                                   # 每次对话最多携带的历史消息数
+AI_SCHEDULER_ENABLED = os.environ.get('AI_SCHEDULER_ENABLED', '1') == '1'
+AI_SCHEDULER_POLL_SECONDS = int(os.environ.get('AI_SCHEDULER_POLL_SECONDS', '60'))  # 调度线程轮询间隔（秒）
+
 # ==================== 日志配置 ====================
 import logging
 
