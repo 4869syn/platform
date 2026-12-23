@@ -1,4 +1,10 @@
+import os
+from pathlib import Path
+
+from django.conf import settings
 from django.db import models
+from django.utils import timezone
+from datetime import datetime, timedelta
 
 
 class Banner(models.Model):
@@ -113,3 +119,157 @@ class Announcement(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class Skill(models.Model):
+    """AI 技能：预置提示词模板，在 AI 对话中一键调用。
+
+    source='prompt' 为管理后台手工维护的提示词技能；
+    source='zip' 为技能中心上传的 zip 包技能（解压到 media/skill/<目录>）。
+    """
+    PROMPT_TYPE_CHOICES = [('system', '系统提示词'), ('user', '预填用户消息')]
+    SOURCE_CHOICES = [('prompt', '提示词模板'), ('zip', 'Zip技能包')]
+    name = models.CharField('技能名称', max_length=100)
+    description = models.CharField('技能描述', max_length=300, blank=True)
+    icon = models.CharField('图标', max_length=10, default='🤖', help_text='单个 emoji')
+    source = models.CharField('技能来源', max_length=10, choices=SOURCE_CHOICES, default='prompt')
+    package = models.FileField('技能Zip包', upload_to='skill/packages/', blank=True,
+                               help_text='上传的原始 zip 压缩包')
+    install_dir = models.CharField('解压目录', max_length=60, blank=True,
+                                   help_text='media/skill/ 下的目录名')
+    prompt_template = models.TextField('提示词模板', blank=True)
+    prompt_type = models.CharField('注入方式', max_length=10, choices=PROMPT_TYPE_CHOICES, default='user',
+                                   help_text='系统提示词作为对话人设持续生效；预填用户消息仅填入输入框')
+    sort_order = models.IntegerField('排序', default=0)
+    is_active = models.BooleanField('是否启用', default=True)
+    created_at = models.DateTimeField('创建时间', auto_now_add=True)
+    updated_at = models.DateTimeField('更新时间', auto_now=True)
+
+    class Meta:
+        verbose_name = 'AI技能'
+        verbose_name_plural = 'AI技能'
+        ordering = ['sort_order', '-created_at']
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def is_zip_skill(self):
+        return self.source == 'zip' and bool(self.install_dir)
+
+    @property
+    def skill_dir(self):
+        """media/skill/ 下的解压目录绝对路径（未安装返回空）"""
+        if not self.install_dir:
+            return ''
+        return str(Path(settings.MEDIA_ROOT) / 'skill' / self.install_dir)
+
+    def read_skill_files(self):
+        """读取解压目录内的技能定义文件。
+
+        返回 {相对路径: 文本内容}，优先 SKILL.md（Claude Agent Skills 规范），
+        兼容 skills/*.md、references/*.md、*.txt。文件数与总大小均有限制，
+        防止把整个目录塞进大模型上下文。
+        """
+        base = self.skill_dir
+        if not base or not os.path.isdir(base):
+            return {}
+        preferred = []   # 高优先级：SKILL.md 定义
+        secondary = []   # 次优先级：附属参考文件
+        result = {}
+        total = 0
+        for root, _dirs, files in os.walk(base):
+            for fn in sorted(files):
+                ext = os.path.splitext(fn)[1].lower()
+                if ext not in ('.md', '.txt'):
+                    continue
+                rel = os.path.relpath(os.path.join(root, fn), base).replace('\\', '/')
+                if rel.upper() == 'SKILL.MD' or rel.startswith('skills/'):
+                    preferred.append((rel, os.path.join(root, fn)))
+                elif ext in ('.md', '.txt'):
+                    secondary.append((rel, os.path.join(root, fn)))
+        for rel, path in preferred + secondary:
+            if len(result) >= 12 or total >= 60_000:
+                break
+            try:
+                with open(path, 'r', encoding='utf-8', errors='replace') as f:
+                    content = f.read()
+            except OSError:
+                continue
+            content = content.strip()
+            if not content:
+                continue
+            result[rel] = content
+            total += len(content)
+        return result
+
+    def get_capability_context(self):
+        """生成注入对话的能力说明文本；无技能文件时回退到提示词模板。"""
+        files = self.read_skill_files()
+        if not files:
+            return self.prompt_template or ''
+        lines = [f'# 已启用技能：{self.name}']
+        if self.description:
+            lines.append(self.description)
+        lines.append('以下是该技能包内附带的说明文件，请严格遵循其中的指引完成用户的请求：')
+        for rel, content in files.items():
+            lines.append(f'\n## 文件：{rel}\n{content}')
+        return '\n'.join(lines)
+
+
+class ScheduledTask(models.Model):
+    """AI 定时任务：到期后把 prompt 发给大模型，结果存入 TaskRun"""
+    SCHEDULE_TYPE_CHOICES = [('interval', '间隔执行'), ('daily', '每日定时')]
+    name = models.CharField('任务名称', max_length=100)
+    prompt = models.TextField('任务内容（发送给AI的提示词）')
+    schedule_type = models.CharField('调度方式', max_length=10, choices=SCHEDULE_TYPE_CHOICES, default='interval')
+    interval_minutes = models.PositiveIntegerField('间隔分钟数', null=True, blank=True, help_text='间隔执行时使用')
+    daily_time = models.TimeField('每日执行时间', null=True, blank=True, help_text='每日定时时使用')
+    is_active = models.BooleanField('是否启用', default=True)
+    last_run = models.DateTimeField('上次执行时间', null=True, blank=True)
+    next_run = models.DateTimeField('下次执行时间', null=True, blank=True)
+    created_at = models.DateTimeField('创建时间', auto_now_add=True)
+    updated_at = models.DateTimeField('更新时间', auto_now=True)
+
+    class Meta:
+        verbose_name = 'AI定时任务'
+        verbose_name_plural = 'AI定时任务'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.name
+
+    def compute_next_run(self, after=None):
+        """计算下次执行时间（本地时区语义）"""
+        base = after or timezone.now()
+        if self.schedule_type == 'daily' and self.daily_time:
+            local_base = timezone.localtime(base)
+            candidate = timezone.make_aware(
+                datetime.combine(local_base.date(), self.daily_time),
+                timezone.get_current_timezone(),
+            )
+            if candidate <= base:
+                candidate += timedelta(days=1)
+            return candidate
+        if self.schedule_type == 'interval':
+            return base + timedelta(minutes=self.interval_minutes or 60)
+        # 兜底：每日但没设时间，明天同一时刻
+        return base + timedelta(days=1)
+
+
+class TaskRun(models.Model):
+    """定时任务的单次执行记录"""
+    STATUS_CHOICES = [('running', '执行中'), ('success', '成功'), ('failed', '失败')]
+    task = models.ForeignKey(ScheduledTask, on_delete=models.CASCADE, related_name='runs', verbose_name='所属任务')
+    status = models.CharField('执行状态', max_length=10, choices=STATUS_CHOICES, default='running')
+    output = models.TextField('执行结果', blank=True)
+    error_message = models.TextField('错误信息', blank=True)
+    created_at = models.DateTimeField('执行时间', auto_now_add=True)
+
+    class Meta:
+        verbose_name = '任务执行记录'
+        verbose_name_plural = '任务执行记录'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.task.name} - {self.get_status_display()}'

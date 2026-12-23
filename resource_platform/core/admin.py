@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Banner, KnowledgeDoc, Script, Note, Tool, Announcement
+from .models import Banner, KnowledgeDoc, Script, Note, Tool, Announcement, Skill, ScheduledTask, TaskRun
 
 
 @admin.register(Banner)
@@ -43,3 +43,36 @@ class ToolAdmin(admin.ModelAdmin):
 class AnnouncementAdmin(admin.ModelAdmin):
     list_display = ['title', 'ann_type', 'created_at']
     list_filter = ['ann_type']
+
+
+@admin.register(Skill)
+class SkillAdmin(admin.ModelAdmin):
+    list_display = ['icon', 'name', 'source', 'prompt_type', 'sort_order', 'is_active', 'updated_at']
+    list_editable = ['sort_order', 'is_active']
+    list_filter = ['source', 'prompt_type', 'is_active']
+    search_fields = ['name', 'description']
+
+
+@admin.register(ScheduledTask)
+class ScheduledTaskAdmin(admin.ModelAdmin):
+    list_display = ['name', 'schedule_type', 'interval_minutes', 'daily_time', 'is_active', 'last_run', 'next_run']
+    list_editable = ['is_active']
+    list_filter = ['schedule_type', 'is_active']
+    search_fields = ['name', 'prompt']
+    readonly_fields = ['last_run', 'next_run']
+
+    def save_model(self, request, obj, form, change):
+        # 保存时重算下次执行时间（新建、调度字段变更或重新启用时）
+        if not change or obj.next_run is None or form.cleaned_data.get('is_active'):
+            obj.next_run = obj.compute_next_run()
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(TaskRun)
+class TaskRunAdmin(admin.ModelAdmin):
+    list_display = ['task', 'status', 'created_at']
+    list_filter = ['status']
+    readonly_fields = ['task', 'status', 'output', 'error_message', 'created_at']
+
+    def has_add_permission(self, request):
+        return False

@@ -1,6 +1,8 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views
+from . import ai_views
+from django.views.decorators.csrf import ensure_csrf_cookie
 
 app_name = 'core'
 
@@ -31,4 +33,12 @@ urlpatterns = [
     path('notes/<int:pk>/delete/', views.note_delete, name='note_delete'),
     path('notes/<int:pk>/share/', views.note_share, name='note_share'),
     path('tools/', views.tool_list, name='tools'),
+    # AI 应用模块（仅超级管理员）
+    path('ai/', ensure_csrf_cookie(ai_views.ai_home), name='ai_home'),
+    path('ai/api/chat/', ai_views.ai_chat_api, name='ai_chat_api'),
+    path('ai/api/skills/', ai_views.ai_skills_api, name='ai_skills_api'),
+    path('ai/api/skills/<int:pk>/', ai_views.ai_skill_detail, name='ai_skill_detail'),
+    path('ai/api/tasks/', ai_views.ai_tasks_api, name='ai_tasks_api'),
+    path('ai/api/tasks/<int:pk>/', ai_views.ai_task_detail, name='ai_task_detail'),
+    path('ai/api/tasks/<int:pk>/run/', ai_views.ai_task_run, name='ai_task_run'),
 ]
