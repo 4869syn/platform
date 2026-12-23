@@ -5,6 +5,8 @@
 }
 
 :root {
+    --nav-h: 70px;        /* 导航栏固定高度 */
+    --footer-h: 100px;    /* 页脚固定高度 */
     --primary-blue: #5B9BD5;
     --primary-blue-light: #E8F2FC;
     --primary-blue-dark: #3A7BC8;
@@ -17,7 +19,9 @@
     --gray-200: #dce7f5;
     --gray-300: #b9cce4;
     --gray-500: #647994;
+    --gray-600: #55667f;
     --gray-700: #3b4a5f;
+    --gray-800: #2c384e;
     --gray-900: #1f2a44;
     --white: #ffffff;
     --shadow-sm: 0 2px 8px rgba(31, 42, 68, 0.08);
@@ -57,14 +61,15 @@ img {
     padding: 0 24px;
 }
 
-/* ========== 顶部导航栏 ========== */
+/* ========== 顶部导航栏（固定 70px） ========== */
 .navbar {
     background: linear-gradient(90deg, #1c74f7 0%, #3861d8 45%, #4c4ec5 100%);
     box-shadow: 0 4px 18px rgba(30, 58, 138, 0.25);
     position: sticky;
     top: 0;
     z-index: 100;
-    height: 64px;
+    height: var(--nav-h);
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     border-bottom: 1px solid rgba(255, 255, 255, 0.12);
@@ -551,6 +556,39 @@ img {
     color: #2E7D32;
 }
 
+.tag-shared {
+    background: #FFF3E0;
+    color: #E65100;
+    border: 1px solid #FFB74D;
+}
+
+/* ========== 表单复选框标签 ========== */
+.form-checkbox-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+    padding: 14px 16px;
+    background: #FFF8F0;
+    border: 1px solid #FFE0B2;
+    border-radius: var(--radius-md, 8px);
+    line-height: 1.5;
+}
+
+.form-checkbox-label input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    flex-shrink: 0;
+    accent-color: #E65100;
+    cursor: pointer;
+}
+
+.form-checkbox-label > span:first-of-type {
+    font-weight: 600;
+    color: var(--gray-900, #1a1a1a);
+}
+
 /* ========== 搜索栏 ========== */
 .search-bar {
     display: flex;
@@ -601,15 +639,21 @@ img {
     border-color: rgba(255, 255, 255, 0.4);
 }
 
-/* ========== 页脚 ========== */
+/* ========== 页脚（固定 130px） ========== */
 .footer {
     background: linear-gradient(90deg, #1c74f7 0%, #3861d8 45%, #4c4ec5 100%);
     border-top: 1px solid rgba(255, 255, 255, 0.12);
-    padding: 32px 0;
+    height: var(--footer-h);
+    flex-shrink: 0;
+    padding: 0;
     margin-top: 60px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     text-align: center;
     color: rgba(255, 255, 255, 0.65);
     font-size: 14px;
+    overflow: hidden;
 }
 
 .footer-links {
@@ -726,6 +770,8 @@ img {
     font-weight: 600;
     transition: var(--transition);
     line-height: 1;
+    overflow: hidden;
+    padding: 0;
 }
 
 .tool-name {
@@ -741,6 +787,7 @@ img {
 .tool-desc {
     display: none;
 }
+
 /* 优化工具卡片中的图片logo */
 .tool-card .tool-icon img {
     width: 100%;
@@ -748,22 +795,6 @@ img {
     object-fit: contain;
     border-radius: var(--radius-md);
 }
-
-/* 如果图片加载失败，显示备用背景 */
-.tool-card .tool-icon {
-    background: linear-gradient(135deg, #58a6ff, #ff6b9a);
-    color: #ffffff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-    font-weight: 600;
-    transition: var(--transition);
-    line-height: 1;
-    overflow: hidden;
-    padding: 0;
-}
-
 
 /* ========== 用户下拉菜单 ========== */
 .user-dropdown {
@@ -828,10 +859,8 @@ img {
     top: calc(100% + 8px);
     right: 0;
     min-width: 120px;
-    /* 和 user-dropdown-toggle 背景一致 */
     background: rgba(255, 255, 255, 0.12);
     backdrop-filter: blur(8px);
-    /* 和 toggle 边框颜色一致 */
     border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-lg);
@@ -842,21 +871,7 @@ img {
     transition: all 0.3s ease;
     z-index: 1000;
 }
-.user-dropdown-toggle {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: var(--radius-md);
-    color: #ffffff;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: var(--transition);
-    backdrop-filter: blur(8px);
-}
+
 .user-dropdown-menu.show {
     opacity: 1;
     visibility: visible;
@@ -898,7 +913,6 @@ img {
     margin: 6px 8px;
 }
 
-
 /* 登录按钮 */
 .login-btn {
     padding: 8px 24px;
@@ -914,7 +928,6 @@ img {
     border-color: rgba(255, 255, 255, 0.5);
     transform: translateY(-1px);
 }
-
 
 /* ========== 响应式 ========== */
 @media (max-width: 1024px) {
@@ -935,7 +948,7 @@ img {
     .navbar-menu {
         display: none;
         position: absolute;
-        top: 64px;
+        top: var(--nav-h);
         left: 0;
         right: 0;
         background: linear-gradient(180deg, #2a43b4, #3b2a9a);
@@ -1249,7 +1262,7 @@ img {
 }
 
 .editor-btn:hover {
-   background: #e8f3ff;
+    background: #e8f3ff;
     color: #1677ff;
     border-color: #1677ff;
 }
@@ -1453,11 +1466,13 @@ img {
     transition: var(--transition);
     outline: none;
 }
+
 .editor-select:hover {
     background: #e8f3ff;
     color: #1677ff;
     border-color: #1677ff;
 }
+
 .editor-select option {
     color: var(--gray-900);
     background: #fff;
@@ -1470,5 +1485,53 @@ img {
 
     .form-actions {
         flex-direction: column;
+    }
+}
+
+/* ========== AI 悬浮球 ========== */
+.ai-float-ball {
+    position: fixed;
+    right: 28px;
+    bottom: 120px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 25px;
+    text-decoration: none;
+    box-shadow: var(--shadow-lg);
+    z-index: 900;
+    transition: var(--transition);
+    animation: ai-ball-pulse 3s infinite ease-in-out;
+}
+
+.ai-float-ball:hover {
+    transform: translateY(-3px) scale(1.06);
+    animation: none;
+}
+
+.ai-float-ball__icon {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 50%;
+    display: block;
+}
+
+@keyframes ai-ball-pulse {
+    0%, 100% { box-shadow: var(--shadow-lg), 0 0 0 0 rgba(91, 155, 213, 0.35); }
+    50% { box-shadow: var(--shadow-lg), 0 0 0 10px rgba(91, 155, 213, 0); }
+}
+
+@media (max-width: 768px) {
+    .ai-float-ball {
+        right: 16px;
+        bottom: 24px;
+        width: 48px;
+        height: 48px;
+        font-size: 22px;
     }
 }

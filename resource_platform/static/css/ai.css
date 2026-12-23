@@ -1,0 +1,882 @@
+/* ========== AI 应用页面 ========== */
+
+/* AI 页：整页锁死在一屏内，滚动只发生在内部面板 */
+body:has(.ai-page) {
+    overflow: hidden;
+}
+
+body:has(.ai-page) .footer {
+    margin-top: 0;            /* 覆盖默认 60px，避免撑破一屏 */
+}
+
+/* 页面占满整行宽度：覆盖 .container 的 1280px 限宽与 24px 内边距 */
+.ai-page {
+    max-width: none;
+    padding: 0 1px;      /* 左右各留 2px 间隙（1px×2 边） */
+    display: flex;
+    flex-direction: column;
+    /* 关键：必须是 height（不是 min-height），否则内容会把整页顶长、
+       滚动条跑到浏览器最右侧 */
+    height: calc(100vh - var(--nav-h) - var(--footer-h));
+    overflow: hidden;
+}
+
+/* 压缩区块内边距：标题距顶 5px，卡片距 footer 5px */
+.ai-page > .section {
+    padding: 5px 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.ai-page .section-header {
+    margin-bottom: 5px;  /* 「AI 应用」标题与卡片之间 5px */
+    flex-shrink: 0;
+}
+
+.ai-model-info {
+    color: var(--gray-600);
+    font-size: 0.9rem;
+    margin-top: 6px;
+}
+
+.ai-model-info code {
+    background: var(--gray-100);
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+}
+
+.ai-warn-banner {
+    display: inline-block;
+    margin-left: 10px;
+    padding: 4px 12px;
+    background: #fff7e6;
+    border: 1px solid #ffd591;
+    border-radius: var(--radius-sm);
+    color: #ad6800;
+    font-size: 0.85rem;
+}
+
+/* ---------- 卡片式布局：一张大卡片，内部左右分区 ---------- */
+.ai-card {
+    display: flex;
+    align-items: stretch;
+    flex: 1;             /* 占满 section 剩余高度，距 footer 仅 5px */
+    min-height: 0;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(240, 246, 255, 0.85));
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+/* 卡片内部左侧：分类导航区（与右侧以分隔线 + 内阴影区分） */
+.ai-side {
+    width: 190px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 14px;
+    background: linear-gradient(180deg, rgba(232, 242, 252, 0.75), rgba(224, 231, 255, 0.55));
+    border-right: 1px solid rgba(125, 140, 180, 0.22);
+    box-shadow: inset -6px 0 12px -6px rgba(59, 94, 180, 0.18);
+    overflow-y: auto;
+}
+
+.ai-side-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid rgba(125, 140, 180, 0.2);
+    text-align: center;
+}
+
+.ai-side-model {
+    font-size: 0.72rem;
+    color: var(--gray-500);
+    word-break: break-all;
+}
+
+/* 卡片内部右侧：内容区（.ai-content 直接作为卡片子元素） */
+.ai-content {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 对话面板：内部消息区滚，自己不滚 */
+#panel-chat {
+    overflow: hidden;
+}
+
+/* 技能 / 任务面板：整面板滚 */
+#panel-skills,
+#panel-tasks {
+    overflow-y: auto;
+}
+
+.ai-tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ai-tab {
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(125, 140, 180, 0.25);
+    border-left: 3px solid transparent;
+    border-radius: var(--radius-md);
+    font-size: 0.95rem;
+    text-align: left;
+    color: var(--gray-700);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.ai-tab:hover {
+    color: var(--primary-blue);
+    background: rgba(255, 255, 255, 0.9);
+    border-left-color: var(--primary-blue);
+}
+
+.ai-tab.active {
+    color: var(--primary-blue-dark);
+    font-weight: 600;
+    background: linear-gradient(135deg, rgba(88, 166, 255, 0.18), rgba(124, 92, 255, 0.14));
+    border-color: rgba(88, 166, 255, 0.45);
+    border-left: 3px solid var(--primary-blue);
+    box-shadow: 0 2px 8px rgba(88, 166, 255, 0.18);
+}
+
+.ai-panel {
+    display: none;
+    flex: 1;
+    min-height: 0;
+}
+
+.ai-panel.active {
+    display: flex;
+    flex-direction: column;
+}
+
+/* 对话区随卡片高度自适应：撑满 .ai-content 剩余空间 */
+.ai-chat {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+}
+
+.ai-chat-topbar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--gray-200);
+}
+
+.skill-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    background: var(--primary-blue-light);
+    color: var(--primary-blue-dark);
+    border-radius: 999px;
+    font-size: 0.85rem;
+}
+
+.skill-badge-remove {
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    font-size: 0.8rem;
+    padding: 0 2px;
+}
+
+/* 唯一的滚动容器：消息区 */
+.chat-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* 不设 scroll-behavior: smooth —— 流式输出逐字追加时会排队动画、明显卡顿 */
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.chat-empty {
+    margin: auto;
+    text-align: center;
+    color: var(--gray-500);
+    flex-shrink: 0;
+}
+
+/* 消息条目禁止被 flex 压缩，否则气泡会被压扁、滚动条不出现 */
+.chat-msg,
+.chat-empty,
+.chat-loading {
+    flex-shrink: 0;
+}
+
+.chat-msg {
+    display: flex;
+    flex-direction: column;
+    max-width: 78%;
+}
+
+.chat-msg.user {
+    align-self: flex-end;
+    align-items: flex-end;
+}
+
+.chat-msg.assistant {
+    align-self: flex-start;
+    align-items: flex-start;
+}
+
+.chat-msg-role {
+    font-size: 0.75rem;
+    color: var(--gray-500);
+    margin-bottom: 4px;
+}
+
+.chat-msg-bubble {
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.chat-msg.user .chat-msg-bubble {
+    background: linear-gradient(135deg, #4098f7, #2563eb);
+    color: var(--white);
+    border-bottom-right-radius: var(--radius-sm);
+}
+
+.chat-msg.assistant .chat-msg-bubble {
+    background: var(--gray-100);
+    color: var(--gray-800);
+    border-bottom-left-radius: var(--radius-sm);
+}
+
+/* 思考中动画 */
+.chat-loading {
+    display: inline-flex;
+    gap: 5px;
+    padding: 14px 16px;
+}
+
+.chat-loading .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--gray-500);
+    animation: ai-dot-bounce 1.2s infinite ease-in-out;
+}
+
+.chat-loading .dot:nth-child(2) { animation-delay: 0.15s; }
+.chat-loading .dot:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes ai-dot-bounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+    30% { transform: translateY(-5px); opacity: 1; }
+}
+
+.chat-composer {
+    border-top: 1px solid var(--gray-200);
+    padding: 12px 16px;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.chat-skill-row {
+    margin-bottom: 8px;
+}
+
+.skill-picker {
+    position: absolute;
+    bottom: 100%;
+    left: 16px;
+    right: 16px;
+    max-height: 300px;
+    overflow-y: auto;
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+    z-index: 20;
+    padding: 6px;
+}
+
+.skill-picker-empty {
+    padding: 14px;
+    color: var(--gray-500);
+    text-align: center;
+    font-size: 0.9rem;
+}
+
+.skill-picker-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    text-align: left;
+    transition: var(--transition);
+}
+
+.skill-picker-item:hover {
+    background: var(--gray-100);
+}
+
+.skill-picker-icon {
+    font-size: 1.3rem;
+}
+
+.skill-picker-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.skill-picker-name {
+    font-weight: 600;
+    color: var(--gray-800);
+    font-size: 0.95rem;
+}
+
+.skill-picker-desc {
+    color: var(--gray-500);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.skill-picker-type {
+    font-size: 0.75rem;
+    color: var(--primary-blue);
+    background: var(--primary-blue-light);
+    padding: 2px 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
+}
+
+.chat-input-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+}
+
+/* 对话输入框：圆角边框 + 选中时蓝色外渐变发光 */
+.chat-input-row .form-textarea {
+    flex: 1;
+    resize: vertical;
+    min-height: 60px;
+    max-height: 200px;
+    border: 1px solid rgba(125, 140, 180, 0.4);
+    border-radius: 10px;
+    padding: 12px 20px;
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--gray-900);
+    outline: none;
+    transition: var(--transition);
+}
+
+/* 发送按钮：与输入框形状（胶囊）、颜色（蓝色系）保持一致 */
+.chat-input-row .btn-primary {
+    border-radius: 999px;
+    padding: 12px 28px;
+    background: linear-gradient(135deg, #58a6ff, #3b82f6);
+    border: 1px solid rgba(88, 166, 255, 0.5);
+    color: #ffffff;
+    flex-shrink: 0;
+}
+
+.chat-input-row .btn-primary:hover {
+    background: linear-gradient(135deg, #4098f7, #2563eb);
+    box-shadow: 0 0 12px 2px rgba(88, 166, 255, 0.4);
+}
+
+.chat-input-row .form-textarea::placeholder {
+    color: var(--gray-300);
+}
+
+.chat-input-row .form-textarea:focus {
+    border-color: #58a6ff;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.25),
+                0 0 14px 4px rgba(88, 166, 255, 0.35),
+                0 0 28px 8px rgba(124, 92, 255, 0.18);
+}
+
+/* ---------- 技能中心 ---------- */
+.skill-icon {
+    font-size: 1.2rem;
+    margin-right: 4px;
+}
+
+/* 上传技能包面板：与任务表单同款卡片样式 */
+.skill-upload-panel {
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    padding: 20px;
+    margin-bottom: 20px;
+    flex-shrink: 0;
+}
+
+.skill-upload-panel .form-input {
+    border: 1px solid rgba(125, 140, 180, 0.4);
+    border-radius: var(--radius-lg);
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--gray-900);
+    outline: none;
+    transition: var(--transition);
+    padding: 10px 14px;
+}
+
+.skill-upload-panel .form-input:focus {
+    border-color: #58a6ff;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.25),
+                0 0 14px 4px rgba(88, 166, 255, 0.35);
+}
+
+.skill-upload-panel .form-label {
+    font-size: 0.88rem;
+    color: var(--gray-700);
+    margin-block-end: 6px;
+    display: block;
+}
+
+.skill-upload-row {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr 1.2fr;
+    gap: 14px;
+    margin-block-end: 14px;
+}
+
+.skill-upload-hint {
+    color: var(--gray-500);
+    font-size: 0.82rem;
+    align-self: center;
+}
+
+/* 技能卡片网格 */
+.skill-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+}
+
+.skill-card .card-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.skill-zip-tag {
+    background: var(--primary-blue-light);
+    color: var(--primary-blue-dark);
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.btn-danger-text {
+    color: #cf1322;
+}
+
+.btn-danger-text:hover {
+    background: #fff1f0;
+}
+
+/* 对话顶栏技能徽标上的「能力已加载」小标 */
+.skill-badge-zip {
+    font-size: 0.7rem;
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(88, 166, 255, 0.45);
+    color: var(--primary-blue-dark);
+    padding: 1px 6px;
+    border-radius: 999px;
+}
+
+.skill-prompt-preview {
+    color: var(--gray-500);
+    font-size: 0.82rem;
+    margin: 8px 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.ai-admin-hint {
+    margin-top: 20px;
+    color: var(--gray-500);
+    font-size: 0.9rem;
+}
+
+.ai-admin-hint a {
+    color: var(--primary-blue);
+}
+
+/* ---------- 定时任务 ---------- */
+/* 任务表单输入框：圆角边框 + 选中时蓝色外渐变发光（与对话输入框一致） */
+.task-form-panel .form-input,
+.task-form-panel .form-textarea {
+    border: 1px solid rgba(125, 140, 180, 0.4);
+    border-radius: var(--radius-lg);
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--gray-900);
+    outline: none;
+    transition: var(--transition);
+}
+
+.task-form-panel .form-input::placeholder,
+.task-form-panel .form-textarea::placeholder {
+    color: var(--gray-300);
+}
+
+.task-form-panel .form-input:focus,
+.task-form-panel .form-textarea:focus {
+    border-color: #58a6ff;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.25),
+                0 0 14px 4px rgba(88, 166, 255, 0.35),
+                0 0 28px 8px rgba(124, 92, 255, 0.18);
+}
+
+.task-form-panel {
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.task-form-title {
+    font-size: 1.05rem;
+    margin-bottom: 16px;
+    color: var(--gray-800);
+}
+
+.task-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.task-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    padding: 14px 18px;
+    transition: var(--transition);
+}
+
+.task-row:hover {
+    box-shadow: var(--shadow-sm);
+}
+
+.task-inactive {
+    opacity: 0.6;
+}
+
+.task-info {
+    min-width: 0;
+}
+
+.task-title-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.task-name {
+    font-weight: 600;
+    color: var(--gray-800);
+}
+
+.task-meta {
+    color: var(--gray-500);
+    font-size: 0.82rem;
+    margin-top: 4px;
+}
+
+.tag-inactive {
+    background: var(--gray-200);
+    color: var(--gray-600);
+}
+
+.tag-danger {
+    background: #fff1f0;
+    color: #cf1322;
+}
+
+.task-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+/* ---------- 运行记录 ---------- */
+.run-history-panel {
+    margin-top: 20px;
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    padding: 18px 20px;
+}
+
+.run-history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.run-history-header h3 {
+    font-size: 1rem;
+    color: var(--gray-800);
+}
+
+.run-item {
+    border-top: 1px solid var(--gray-200);
+    padding: 12px 0;
+}
+
+.run-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.run-time {
+    color: var(--gray-500);
+    font-size: 0.82rem;
+}
+
+.run-output,
+.run-error {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: inherit;
+    font-size: 0.88rem;
+    line-height: 1.7;
+    background: var(--gray-100);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.run-error {
+    background: #fff1f0;
+    color: #cf1322;
+}
+
+.run-empty {
+    color: var(--gray-500);
+    font-size: 0.9rem;
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 768px) {
+    /* 手机上一屏放不下 130px 页脚，隐藏掉，把空间让给对话区 */
+    body:has(.ai-page) .footer {
+        display: none;
+    }
+
+    .ai-page {
+        height: calc(100vh - var(--nav-h));
+    }
+
+    .ai-card {
+        flex-direction: column;
+    }
+
+    .ai-side {
+        width: 100%;
+        flex-shrink: 0;
+        padding: 12px;
+        border-right: none;
+        border-bottom: 1px solid rgba(125, 140, 180, 0.22);
+        box-shadow: inset 0 -6px 12px -6px rgba(59, 94, 180, 0.18);
+        overflow-y: visible;
+    }
+
+    .ai-tabs {
+        flex-direction: row;
+        overflow-x: auto;
+    }
+
+    .ai-tab {
+        flex: 1;
+        text-align: center;
+        padding: 10px 12px;
+        font-size: 0.9rem;
+        white-space: nowrap;
+        border-left: 1px solid rgba(125, 140, 180, 0.25);
+        border-bottom: 3px solid transparent;
+    }
+
+    .ai-tab:hover,
+    .ai-tab.active {
+        border-left-color: rgba(125, 140, 180, 0.25);
+        border-bottom-color: var(--primary-blue);
+    }
+
+    .ai-side-footer {
+        display: none;
+    }
+
+    .ai-content {
+        padding: 14px;
+    }
+
+    /* 不能写 min-height: 60vh —— 会把整页顶长，滚动条又跑到最右侧 */
+    .ai-chat {
+        min-height: 0;
+    }
+
+    .chat-msg {
+        max-width: 92%;
+    }
+
+    .task-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .task-actions {
+        justify-content: flex-start;
+    }
+}
+
+/* ---------- 圆润滚动条 ---------- */
+.chat-messages,
+#panel-skills,
+#panel-tasks,
+.ai-side,
+.skill-picker,
+.run-output,
+.run-error {
+    scrollbar-gutter: stable;
+}
+
+/* 标准属性：只给 Firefox（不支持 webkit 伪元素） */
+@supports not selector(::-webkit-scrollbar) {
+    .chat-messages,
+    #panel-skills,
+    #panel-tasks,
+    .ai-side,
+    .skill-picker,
+    .run-output,
+    .run-error {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(88, 166, 255, 0.5) transparent;
+    }
+}
+
+/* WebKit / Blink：Chrome、Edge、Safari —— 保留圆角 */
+.chat-messages::-webkit-scrollbar,
+#panel-skills::-webkit-scrollbar,
+#panel-tasks::-webkit-scrollbar,
+.ai-side::-webkit-scrollbar,
+.skill-picker::-webkit-scrollbar,
+.run-output::-webkit-scrollbar,
+.run-error::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.chat-messages::-webkit-scrollbar-track,
+#panel-skills::-webkit-scrollbar-track,
+#panel-tasks::-webkit-scrollbar-track,
+.ai-side::-webkit-scrollbar-track,
+.skill-picker::-webkit-scrollbar-track,
+.run-output::-webkit-scrollbar-track,
+.run-error::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 999px;
+    margin: 6px 0;
+}
+
+.chat-messages::-webkit-scrollbar-thumb,
+#panel-skills::-webkit-scrollbar-thumb,
+#panel-tasks::-webkit-scrollbar-thumb,
+.ai-side::-webkit-scrollbar-thumb,
+.skill-picker::-webkit-scrollbar-thumb,
+.run-output::-webkit-scrollbar-thumb,
+.run-error::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, rgba(88, 166, 255, 0.55), rgba(124, 92, 255, 0.45));
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+    transition: background 0.25s ease;
+}
+
+.chat-messages::-webkit-scrollbar-thumb:hover,
+#panel-skills::-webkit-scrollbar-thumb:hover,
+#panel-tasks::-webkit-scrollbar-thumb:hover,
+.ai-side::-webkit-scrollbar-thumb:hover,
+.skill-picker::-webkit-scrollbar-thumb:hover,
+.run-output::-webkit-scrollbar-thumb:hover,
+.run-error::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, rgba(88, 166, 255, 0.9), rgba(124, 92, 255, 0.8));
+    background-clip: content-box;
+}
+
+.chat-messages::-webkit-scrollbar-thumb:active,
+#panel-skills::-webkit-scrollbar-thumb:active,
+#panel-tasks::-webkit-scrollbar-thumb:active {
+    background: linear-gradient(180deg, #58a6ff, #7c5cff);
+    background-clip: content-box;
+}
+
+.chat-messages::-webkit-scrollbar-button,
+#panel-skills::-webkit-scrollbar-button,
+#panel-tasks::-webkit-scrollbar-button,
+.ai-side::-webkit-scrollbar-button {
+    display: none;
+}
+
+.chat-messages::-webkit-scrollbar-corner,
+#panel-skills::-webkit-scrollbar-corner,
+#panel-tasks::-webkit-scrollbar-corner {
+    background: transparent;
+}
