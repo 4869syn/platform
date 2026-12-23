@@ -23,6 +23,9 @@
                 <li><a href="{% url 'core:scripts' %}" class="{% if active_page == 'scripts' %}active{% endif %}">脚本仓库</a></li>
                 <li><a href="{% url 'core:notes' %}" class="{% if active_page == 'notes' %}active{% endif %}">笔记分享</a></li>
                 <li><a href="{% url 'core:tools' %}" class="{% if active_page == 'tools' %}active{% endif %}">工具</a></li>
+                {% if user.is_superuser %}
+                <li><a href="{% url 'admin:index' %}">管理后台</a></li>
+                {% endif %}
             </ul>
             <div class="navbar-user">
                 {% if user.is_authenticated %}
@@ -73,6 +76,12 @@
             <p>&copy; 个人综合资源聚合仓库 &middot;</p>
         </div>
     </footer>
+
+    {% if user.is_superuser and active_page != 'ai' %}
+    <a href="{% url 'core:ai_home' %}" class="ai-float-ball" title="AI 应用" aria-label="AI 应用">
+         <img src="{% static 'image/ai.png' %}" alt="AI 应用" class="ai-float-ball__icon">
+    </a>
+    {% endif %}
 
     <script src="{% static 'js/main.js' %}"></script>
     <script>

@@ -1,0 +1,198 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}AI 应用 - 资源聚合平台{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ai.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container ai-page" id="aiApp"
+     data-chat-url="{% url 'core:ai_chat_api' %}"
+     data-tasks-url="{% url 'core:ai_tasks_api' %}"
+     data-skills-url="{% url 'core:ai_skills_api' %}">
+
+    <section class="section">
+        <div class="section-header">
+            <div>
+                <h2 class="section-title"> AI 应用</h2>
+                <p class="ai-model-info">
+                    {% if not ai_configured %}
+                    <span class="ai-warn-banner">⚠ 尚未配置 AI_API_KEY，对话与定时任务将不可用。请在环境变量中设置后重启服务。</span>
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+
+        <div class="ai-card">
+            <!-- 卡片内部左侧：分类导航 -->
+            <aside class="ai-side">
+                <div class="ai-tabs" role="tablist">
+                    <button class="ai-tab active" data-tab="chat" role="tab">对话</button>
+                    <button class="ai-tab" data-tab="skills" role="tab"> 技能中心</button>
+                    <button class="ai-tab" data-tab="tasks" role="tab"> 定时任务</button>
+                </div>
+                <div class="ai-side-footer">
+                    <span class="ai-side-model" title="当前模型">{{ ai_model }}</span>
+                </div>
+            </aside>
+
+            <!-- 卡片内部右侧：内容区 -->
+            
+                <div class="ai-content">
+
+        <!-- ========== 对话 ========== -->
+        <div class="ai-panel active" id="panel-chat">
+            <div class="ai-chat">
+                <div class="ai-chat-topbar">
+                    <div id="skillBadgeWrap"></div>
+                    <button class="btn btn-outline btn-sm" id="btnNewChat" type="button">＋ 新建对话</button>
+                </div>
+                <div class="chat-messages" id="chatMessages">
+                    <div class="chat-empty" id="chatEmpty">
+                        <p>输入问题开始对话，或点击下方「调用技能」使用预置提示词。</p>
+                    </div>
+                </div>
+                <div class="chat-composer">
+                    <div class="chat-skill-row">
+                        <button class="btn btn-outline btn-sm" id="btnSkillPicker" type="button">调用技能</button>
+                    </div>
+                    <div class="skill-picker" id="skillPicker" hidden></div>
+                    <div class="chat-input-row">
+                        <textarea id="chatInput" class="form-textarea" rows="3"
+                                  placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>
+                        <button class="btn btn-primary" id="btnSend" type="button">发送</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 技能中心 ========== -->
+        <div class="ai-panel" id="panel-skills">
+            <!-- 上传技能包 -->
+            <div class="skill-upload-panel" id="skillUploadPanel">
+                <h3 class="task-form-title">上传技能包</h3>
+                <div class="skill-upload-row">
+                    <div class="form-group">
+                        <label class="form-label" for="skillName">技能名称</label>
+                        <input type="text" id="skillName" class="form-input" maxlength="100" placeholder="例如：周报助手">
+                    </div>
+                    <div class="form-group skill-upload-desc">
+                        <label class="form-label" for="skillDesc">技能简介</label>
+                        <input type="text" id="skillDesc" class="form-input" maxlength="300" placeholder="一句话说明这个技能能做什么">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="skillZip">Zip 压缩包</label>
+                        <input type="file" id="skillZip" class="form-input" accept=".zip,application/zip">
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" id="btnUploadSkill" type="button">上传并安装</button>
+                    <span class="skill-upload-hint">压缩包解压到 media/skill/，若包含 SKILL.md 将自动作为技能能力注入对话</span>
+                </div>
+            </div>
+
+            <div class="skill-card-grid" id="skillCardGrid">
+                {% for skill in skills %}
+                <div class="card skill-card" data-skill-card="{{ skill.id }}">
+                    <div class="card-body">
+                        <div class="card-title"><span class="skill-icon">{{ skill.icon }}</span> {{ skill.name }}
+                            {% if skill.is_zip_skill %}<span class="tag skill-zip-tag">Zip技能包</span>{% endif %}
+                        </div>
+                        <p class="card-text">{{ skill.description|default:"暂无描述" }}</p>
+                        {% if not skill.is_zip_skill %}
+                        <p class="skill-prompt-preview">{{ skill.prompt_template|truncatechars:80 }}</p>
+                        {% endif %}
+                        <div class="card-footer">
+                            <span class="tag">{% if skill.prompt_type == 'system' %}系统提示词{% else %}预填消息{% endif %}</span>
+                            <button class="btn btn-outline btn-sm use-skill-btn" type="button"
+                                    data-skill-id="{{ skill.id }}">在对话中使用</button>
+                            {% if skill.is_zip_skill %}
+                            <button class="btn btn-ghost btn-sm btn-danger-text skill-del-btn" type="button"
+                                    data-skill-id="{{ skill.id }}" data-skill-name="{{ skill.name }}">删除</button>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="empty-state" id="skillEmpty" {% if skills %}hidden{% endif %}>
+                <p>暂无启用的技能，上传一个 zip 技能包试试。</p>
+            </div>
+            <p class="ai-admin-hint">
+                提示词技能也可在 <a href="{% url 'admin:core_skill_changelist' %}">管理后台</a> 中维护。
+            </p>
+        </div>
+
+        <!-- ========== 定时任务 ========== -->
+        <div class="ai-panel" id="panel-tasks">
+            <div class="section-header">
+                <button class="btn btn-primary" id="btnNewTask" type="button">＋ 新建任务</button>
+            </div>
+
+            <!-- 任务表单（新建/编辑共用） -->
+            <div class="task-form-panel" id="taskFormPanel" hidden>
+                <h3 class="task-form-title" id="taskFormTitle">新建任务</h3>
+                <div class="form-group">
+                    <label class="form-label" for="taskName">任务名称</label>
+                    <input type="text" id="taskName" class="form-input" maxlength="100" placeholder="例如：每日AI日报">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="taskPrompt">任务内容（发送给AI的提示词）</label>
+                    <textarea id="taskPrompt" class="form-textarea" rows="4"
+                              placeholder="例如：请总结今天团队知识库中新增的重要文档"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="taskScheduleType">调度方式</label>
+                        <select id="taskScheduleType" class="form-input">
+                            <option value="interval">间隔执行</option>
+                            <option value="daily">每日定时</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="intervalGroup">
+                        <label class="form-label" for="taskInterval">间隔分钟数</label>
+                        <input type="number" id="taskInterval" class="form-input" min="1" max="10080" value="60">
+                    </div>
+                    <div class="form-group" id="dailyGroup" hidden>
+                        <label class="form-label" for="taskDailyTime">每日执行时间</label>
+                        <input type="time" id="taskDailyTime" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-checkbox-label" for="taskActive">
+                            <input type="checkbox" id="taskActive" checked> 启用
+                        </label>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" id="btnSaveTask" type="button">保存</button>
+                    <button class="btn btn-ghost" id="btnCancelTask" type="button">取消</button>
+                </div>
+            </div>
+
+            <div id="taskList" class="task-list">
+                <div class="empty-state"><p>加载中…</p></div>
+            </div>
+
+            <!-- 运行记录面板 -->
+            <div class="run-history-panel" id="runHistoryPanel" hidden>
+                <div class="run-history-header">
+                    <h3 id="runHistoryTitle">运行记录</h3>
+                    <button class="btn btn-ghost btn-sm" id="btnCloseHistory" type="button">收起 ✕</button>
+                </div>
+                <div id="runHistoryList"></div>
+            </div>
+        </div>
+                </div><!-- /.ai-content -->
+            <!-- /.ai-main -->
+        </div><!-- /.ai-card -->
+    </section>
+</div>
+
+{{ skills_data|json_script:"skills-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/ai.js' %}"></script>
+{% endblock %}
